@@ -1,0 +1,314 @@
+\documentclass[12pt,a4paper]{article}
+
+% --- PACKAGES ---
+\usepackage[utf8]{inputenc}
+% Sử dụng font Unicode chuẩn phổ biến
+\usepackage[vietnamese]{babel} 
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{geometry}
+\geometry{a4paper, margin=2.5cm}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{parskip}
+
+% Gói bổ sung cho Lưu đồ và Mã giả
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\SetKwInput{KwData}{Đầu vào}
+\SetKwInput{KwResult}{Đầu ra}
+
+% --- STYLING ---
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+    pdftitle={AI Self-Checkout Report},
+}
+
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{blue!80!black}}{\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{blue!60!black}}{\thesubsection}{1em}{}
+
+% --- DOCUMENT ---
+\begin{document}
+
+% --- TRANG BÌA (COVER PAGE) ---
+\begin{titlepage}
+    \begin{center}
+        \vspace*{1cm}
+        
+        {\Large \textbf{TRƯỜNG ĐẠI HỌC FPT}}\\[0.2cm] % User điền tên trường
+        
+        % Chỗ để trống chèn Logo
+        % \includegraphics[width=0.3\textwidth]{logo.png} \\[1.5cm]
+        \vspace{3cm}
+        
+        {\Huge \textbf{BÁO CÁO MÔN HỌC}}\\[1cm]
+        {\LARGE \textbf{HỆ THỐNG SIÊU THỊ AI SELF-CHECKOUT:}}\\[0.3cm]
+        {\Large \textbf{NHẬN DIỆN SẢN PHẨM VÀ LỌC NHIỄU THÔNG MINH}}\\[2.5cm]
+        
+        \begin{table}[H]
+            \centering
+            \large
+            \renewcommand{\arraystretch}{1.5}
+            \begin{tabular}{ll}
+                \textbf{Thành viên thực hiện:} & 1. Nguyễn Châu Thành Sơn \\
+                                              & 2. Châu Thái Nhật Minh \\
+                                              & 3. Trần Gia Phúc \\
+            \end{tabular}
+        \end{table}
+        
+        \vfill
+        
+        {\large \textit{TP. Hồ Chí Minh, \today}}
+        
+    \end{center}
+\end{titlepage}
+
+\begin{abstract}
+Bài báo cáo này trình bày về quá trình nghiên cứu, phát triển và bước đầu triển khai thử nghiệm hệ thống tự động hóa thanh toán tại siêu thị ứng dụng công nghệ Thị giác máy tính: \textbf{AI Self-Checkout}. Công nghệ nhận diện sản phẩm nhằm mục tiêu mang lại sự thuận tiện trong quá trình mua sắm và giảm thiểu thời gian chờ đợi tại quầy thu ngân. Hệ thống sử dụng mô hình học sâu (Deep Learning) YOLOv8 để định vị và phân loại các sản phẩm nông sản, đồng thời áp dụng các kỹ thuật tiền xử lý, hậu xử lý cơ bản nhằm cải thiện độ chính xác. Bài viết ghi nhận lại quy trình từ việc thu thập dữ liệu, huấn luyện mô hình, cho đến khi xây dựng giao diện tương tác ban đầu.
+\end{abstract}
+
+\vspace{0.5cm}
+\textbf{Keywords:} AI Self-Checkout, YOLO, Deep Learning, Computer Vision, Object Detection.
+
+\tableofcontents
+\newpage
+
+\section{Giới thiệu (Introduction)}
+Sự phát triển mạnh mẽ của trí tuệ nhân tạo (AI) đã và đang đóng góp tích cực vào các công nghệ tự động hóa trong thương mại bán lẻ. Nhằm mục đích hỗ trợ phương thức quét mã vạch truyền thống đôi khi tốn nhiều thời gian, hệ thống AI Self-Checkout định hướng ứng dụng thị giác máy tính, cho phép khách hàng đưa sản phẩm trực tiếp vào camera máy quét để nhận diện mặt hàng, từ đó mang lại tiềm năng gia tăng tốc độ và sự tiện lợi.
+
+Dù vậy, hệ thống nhận diện sản phẩm trong thực tế luôn đối mặt với nhiều thách thức. Nếu không đi kèm cơ chế kiểm soát lỗi phù hợp, hệ thống có thể gặp tình trạng tính sai hóa đơn do nhiễu môi trường, đồ vật che khuất, hoặc vật thể lạ xuất hiện trong khung hình. Do đó, việc thiết lập một luồng xử lý từ mô hình nhận diện (Object Detection) đến bộ lọc hậu kỳ là một trong những trọng tâm của dự án này.
+
+\section{Cơ Sở Lý Thuyết (Theoretical Background)}
+
+\subsection{Bài toán Phát hiện đối tượng (Object Detection)}
+Phát hiện đối tượng (Object Detection) là một bài toán nền tảng của Thị giác máy tính, nhằm mục đích không chỉ phân loại (Classification) xem trong ảnh có đối tượng gì, mà còn phải định vị (Localization) vùng không gian của đối tượng đó bằng các hộp giới hạn (Bounding Boxes). 
+Hệ thống dự báo danh sách các đối tượng dưới dạng vector chứa thông vị: \([x, y, w, h, c, p]\). Trong đó \((x, y)\) là tọa độ tâm của đối tượng, \(w, h\) là chiều rộng và chiều cao của hộp giới hạn, \(c\) là nhãn lớp (class label), và \(p\) là độ tin cậy (confidence score) của dự báo.
+
+\subsection{Kiến trúc YOLO (You Only Look Once)}
+Trái với các mô hình nhận diện đa giai đoạn (Two-stage detectors) như R-CNN thường mất nhiều thời gian vào bước đề xuất vùng (Region Proposal), họ mô hình YOLO tiếp cận bài toán theo luồng một giai đoạn (Single-stage). YOLO coi quá trình phát hiện đối tượng là một bài toán hồi quy (regression problem) liền mạch, trực tiếp dự báo các Bounding Boxes cùng xác suất lớp thông qua một hệ mạng nơ-ron chập (CNN). 
+
+Phiên bản YOLOv8 \cite{yolov8_repo} được lựa chọn cho dự án không chỉ vì sự cân bằng tối ưu giữa độ chính xác nhận diện và thời gian suy luận thực tế, mà còn nhờ những cải tiến kiến trúc cốt lõi:
+\begin{itemize}
+    \item \textbf{Backbone (Mạng xương sống):} Ứng dụng kiến trúc CSPDarknet cải tiến nhằm trích xuất đặc trưng hình ảnh mạnh mẽ với độ trễ thấp.
+    \item \textbf{Neck (Phần cổ):} Sử dụng PANet (Path Aggregation Network) để dung hợp các đặc trưng kích thước lớn/nhỏ lại với nhau, giúp mô hình bắt được cả các vật phẩm nhỏ lẫn các vật phẩm chiếm diện tích lớn.
+    \item \textbf{Head (Phần đầu):} Kiến trúc \textit{Decoupled Head} tách biệt hoàn toàn hai nhánh tác vụ: Nhánh hồi quy dự đoán tọa độ khung (Bounding Box) và nhánh phân loại tên sản phẩm (Classification), loại bỏ hiện tượng nhiễu qua lại trong hàm Loss.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{{YOLOv8 architecture.png}}
+    \caption{Cấu trúc tổng quan của mạng YOLOv8 (Nguồn: Ultralytics)}
+    \label{fig:yolov8_arch}
+\end{figure}
+
+\subsection{Các độ đo đánh giá (Evaluation Metrics)}
+Để định lượng hóa độ dự đoán, dự án sử dụng các hệ số đo lường phổ biến, xoay quanh các tập khái niệm cơ bản:
+\begin{itemize}
+    \item \textbf{Intersection over Union (IoU):} Đo lường mức độ chồng lấp giữa diện tích hộp dự đoán (Predicted Box) và tọa độ thực tế (Ground Truth Box).
+    \begin{equation}
+        \text{IoU} = \frac{\text{Area of Overlap}}{\text{Area of Union}}
+    \end{equation}
+    
+    \item \textbf{Precision (Độ chuẩn xác) và Recall (Độ phủ):} Được đánh giá thông qua các mẫu dự đoán đúng (True Positive), dự báo sai (False Positive), và mẫu bị bỏ lỡ (False Negative).
+    \begin{equation}
+        \text{Precision} = \frac{TP}{TP + FP}, \quad \text{Recall} = \frac{TP}{TP + FN}
+    \end{equation}
+    
+    \item \textbf{Mean Average Precision (mAP):} Diện tích nằm dưới đường cong Precision-Recall (PR Curve), được tính trung bình trên toàn bộ các phân lớp đối tượng huấn luyện.
+\end{itemize}
+
+\section{Tổng Quan Hệ Thống Nhận Diện Sản Phẩm}
+
+\subsection{Cấu trúc của luồng dữ liệu tự động}
+Nhằm cung cấp góc nhìn mô hình hóa, dưới đây là Lưu đồ Khối (Flowchart) mô phỏng dòng lưu chuyển thông tin từ lúc thu thập đến lúc lên hóa đơn:
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        node distance=2cm and 1.5cm,
+        block/.style={rectangle, draw=blue!60, fill=blue!5, very thick, text width=3.5cm, text centered, rounded corners, minimum height=1.5cm},
+        arrow/.style={-{Stealth[scale=1.2]}, thick, draw=black!70}
+    ]
+    % Nodes
+    \node (img) [block] {\textbf{1. Camera (Input)}\\Thu nhận ảnh theo thời gian thực};
+    \node (yolo) [block, right=of img] {\textbf{2. Mô hình YOLOv8}\\Dự đoán Bounding Box \& Label};
+    \node (filter) [block, below=of yolo] {\textbf{3. Bộ Lọc Nhiễu}\\NMS \& Xử lý chồng lấp (Overlap)};
+    \node (bill) [block, left=of filter] {\textbf{4. Giỏ Hàng (Output)}\\Ánh xạ giá \& Cập nhật giao diện};
+
+    % Arrows
+    \draw [arrow] (img) -- (yolo);
+    \draw [arrow] (yolo) -- (filter);
+    \draw [arrow] (filter) -- (bill);
+    \end{tikzpicture}
+    \caption{Sơ đồ luồng hoạt động cơ bản của hệ thống AI Self-Checkout}
+    \label{fig:flowchart}
+\end{figure}
+
+Một hệ thống Self-Checkout cơ bản mà nhóm theo đuổi sẽ hoạt động qua các bước tiếp nối:
+\begin{enumerate}
+    \item \textbf{Thu nhận Ảnh (Image Acquisition):} Nhận tín hiệu thời gian thực từ phần cứng máy ảnh.
+    \item \textbf{Suy luận mô hình (Model Inference):} Đẩy khung hình ảnh vào YOLOv8 để định vị khoảng 13 loại nông sản khác nhau.
+    \item \textbf{Hậu kỳ và Lọc nhiễu (Post-processing):} Đối soát độ tin cậy và gạt bỏ các trùng lấp khung hình dựa vào thuật toán giới hạn.
+    \item \textbf{Áp giá (Pricing):} Đưa dữ liệu tọa độ hộp hợp lệ vào cập nhật thành hóa đơn giỏ hàng.
+\end{enumerate}
+
+\subsection{Các thách thức tại môi trường quầy thanh toán}
+Việc nhận diện nông sản trong môi trường tự nhiên đối diện với các giới hạn:
+\begin{itemize}
+    \item \textbf{Nguy cơ che khuất (Partial Occlusion):} Hàng hóa nằm tì lên nhau hoặc bàn tay thao tác của khách hàng vô tình chắn lấp một nửa thông tin sản phẩm.
+    \item \textbf{Quy mô đa dạng (Scale Variation):} Các mặt hàng nhỏ (như củ tỏi) dễ bị lu mờ trước nhóm mặt hàng lớn (bắp cải, dưa).
+\end{itemize}
+
+\section{Quá Trình Triển Khai Thực Nghiệm (Implementation Process)}
+
+\subsection{1. Chuẩn bị Tập dữ liệu (Data Preparation)}
+Quá trình thu thập bắt đầu bằng việc chuẩn bị các video và hình ảnh của danh mục hàng, mô phỏng lại các thao tác đặt để. Sau chặng đường gán nhãn (Annotation) thủ công tốn thời gian, nhóm đã áp dụng Augmentation (xoay, lật, phối màu...) để giúp tập dữ liệu đa dạng hơn một chút, đối phó trước rủi ro quá khớp (Overfitting).
+
+\subsection{2. Huấn luyện Mô hình (Model Training)}
+Quá trình tái huấn luyện (Fine-tuning) YOLOv8 được cấu hình thông qua việc tìm kiếm các siêu tham số (Hyperparameters) phù hợp. Sau nhiều chu kỳ (epochs) tìm điểm hội tụ hàm Loss, dự án đã trích xuất ra phiên bản cấu hình \texttt{AI\_SelfCheckout\_best.pt} mang tính ổn định khá tốt và thông số mAP thân thiện để phục vụ tích hợp.
+
+\subsection{3. Lập trình và Đồng bộ (Development \& Integration)}
+Luồng ứng dụng viết trên nền Python khai thác hệ framework PyTorch. Mã nguồn điều tiết luồng sự kiện được viết nương theo độ trễ thiết bị, đi kèm với những thuật toán "hard-coded" cơ bản để phục vụ việc giữ hóa đơn không bị nháy.
+
+\section{Xử Lý Nhiễu và Tương Tác Thanh Toán (Noise \& Overlap Handling)}
+
+Do hệ thống còn khá nhạy cảm với môi trường chuyển động, thiết kế cơ sở yêu cầu người dùng cần tuân thủ một số nguyên tắc cơ bản với không gian quét. Dưới đây là \textbf{Mã giả (Pseudocode)} mô tả lại thuật toán cơ bản mà nhóm ứng dụng để phòng chống việc quét sai (False Positives) do nhiễu động tay người:
+
+\begin{algorithm}[H]
+    \caption{Thuật toán Lọc và Quản lý Giỏ Hàng Tạm Thời}
+    \KwData{Dòng Frame hiện tại chứa danh sách hộp Bounding Box $B = \{b_1, b_2, ..., b_n\}$}
+    \KwResult{Danh sách Hàng hóa $C$ được thêm vào Hóa đơn (Cart)}
+    \For{mỗi $b_i$ trong $B$}{
+        \tcp{Kiểm tra sự nhiễu động chồng lấp qua từng khung hình}
+        $S \gets$ Tập hợp các hộp (dành cho tay/người/nhiễu) \\
+        \If{CalculateOverlap($b_i, S$) $>$ Threshold_{Area}}{
+             Gắn nhãn cảnh báo (Warning) lên UI tại vị trí $b_i$\;
+             \textbf{Continue}\; \tcp{Bỏ qua vật phẩm này tạm thời}
+        }
+        \tcp{Nếu hộp trong trẻo và tin cậy}
+        \If{Độ tin cậy (Confidence) của $b_i > Threshold_{Conf}$}{
+             $C \gets C \cup \{ \text{Sản phẩm của } b_i \}$\;
+        }
+    }
+    \Return Giỏ hàng $C$ sau khi đối soát\;
+\end{algorithm}
+
+\vspace{0.5cm}
+
+Thông qua cơ chế thiết lập này, hành vi đặt sản phẩm quá chồng chéo, hoặc đưa tay di chuyển liên tục qua bề mặt bàn quét sẽ bị gạt khỏi quá trình cập nhật kết quả nhận diện sang giỏ hàng ngay lập tức. Đây là một phương thức phòng vệ bước đầu nhằm đảm bảo tính công bằng của hóa đơn và tránh hiện tượng lỗi ảo do thao tác vô tình che khuất camera.
+
+\section{Kỹ Thuật Tối Ưu Hóa Suy Luận (Inference Optimization)}
+
+Trong bài toán định vị (Object Detection), thuật Toán Non-Maximum Suppression (NMS) đóng vai trò then chốt ở khâu hậu kỳ. NMS có nhiệm vụ quét qua nhóm hộp dự đoán, giữ lại hộp có độ tự tin cao nhất và xóa bỏ các hộp râu ria xung quanh (những hộp có độ chồng lấp IoU vượt ngưỡng cho phép) nhằm đảm bảo mỗi sản phẩm vật lý chỉ được khoanh 1 viền duy nhất. 
+
+Bên cạnh đó, để trợ giúp khả năng vận hành trơn tru hơn, dự án đã điều phối tinh chỉnh nhanh các tham số có sẵn ở Ultralytics:
+
+\begin{itemize}
+    \item \textbf{Agnostic NMS (\texttt{agnostic\_nms=True}):} Ngăn lỗi hệ thống tự dán hai nhãn hiệu khác nhau lên cùng một vật phẩm (ví dụ củ tỏi vừa bị tính là tỏi, vừa là chanh trắng).
+    \item \textbf{Chủ động mở giới hạn Resolution (\texttt{imgsz=800}):} Mở góc nhìn rộng hơn cho mạng học sâu để xử lý những mặt hàng cỡ hạt lựu đứng xa camera.
+    \item \textbf{Test-Time Augmentation - TTA (\texttt{augment=True}):} Giúp mô hình nhân bản giả định một số góc nhìn phụ nhằm chốt lại kết quả bounding box cuối cùng được chắc chắn hơn.
+\end{itemize}
+
+\section{Kết Quả Mô Hình và Đánh Giá (Model Evaluation)}
+
+Qua đánh giá trên tập Kiểm thử độc lập (Test set), mô hình YOLOv8 tùy biến của nhóm đã ghi nhận mức điểm đánh giá khả quan.
+
+\begin{table}[H]
+    \centering
+    \caption{Tóm lược kết quả đánh giá mAP theo nhóm đối tượng}
+    \vspace{0.2cm}
+    \begin{tabular}{lcccccc}
+        \toprule
+        \textbf{Lớp (Class)} & \textbf{Images} & \textbf{Instances} & \textbf{Precision} & \textbf{Recall} & \textbf{mAP@50} & \textbf{mAP@50-95} \\
+        \midrule
+        all & 694 & 1576 & 0.943 & 0.952 & \textbf{0.967} & \textbf{0.841} \\
+        Banana & 94 & 126 & 0.969 & 0.913 & 0.962 & 0.802 \\
+        Cabbage & 135 & 177 & 0.883 & 0.938 & 0.953 & 0.754 \\
+        Carrot & 85 & 98 & 0.977 & 0.980 & 0.988 & 0.889 \\
+        Chilli & 68 & 83 & 0.962 & 0.988 & 0.987 & 0.917 \\
+        Cucumber & 87 & 110 & 0.982 & 0.999 & 0.995 & 0.934 \\
+        Garlic & 67 & 78 & 0.974 & 0.974 & 0.993 & 0.938 \\
+        Lime & 78 & 101 & 0.975 & 0.990 & 0.994 & 0.933 \\
+        Pineapple & 61 & 76 & 0.987 & 0.987 & 0.994 & 0.930 \\
+        Potato & 74 & 86 & 0.935 & 1.000 & 0.994 & 0.944 \\
+        Tomato & 94 & 136 & 0.977 & 0.993 & 0.993 & 0.902 \\
+        apple & 172 & 245 & 0.911 & 0.914 & 0.928 & 0.736 \\
+        eggs & 40 & 260 & 0.786 & 0.746 & 0.827 & 0.419 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\textbf{Một vài ghi nhận sơ bộ:}
+\begin{itemize}
+    \item Chỉ số \textbf{mAP@50 chung đạt 96.7\%} cho thấy nền tảng dự đoán phân loại bề mặt thực hiện tốt chức năng, làm chủ các chủng rau củ mộc mạc.
+    \item Sự chênh lệch vẫn xuất hiện tại lớp \textit{eggs} (trứng). Do góc nghiêng của camera làm khay chia trứng bị dồn cục lại với nhau, cộng dồn với hộp nhựa che chắn, khiến mAP@50 chỉ đạt 82.7\%. Dù điểm số này dừng ở ngưỡng cho phép, người dùng vẫn cần thao tác quét rõ ràng nếu mua trứng.
+\end{itemize}
+
+Dưới đây là một ví dụ minh họa về năng lực phát hiện thực tế của cấu hình trọng số trên hình ảnh test:
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{{result_test_image.jpg}}
+    \caption{Minh họa đầu ra Bounding Box trên ảnh mẫu độc lập}
+    \label{fig:test_result}
+\end{figure}
+
+\section{Giao Diện Tương Tác (Application User Interface)}
+
+Tận dụng \textbf{Streamlit} \cite{streamlit_docs}, dự án đã phát triển một phương thức giao diện Web cục bộ nhằm kết nối người dùng với luồng dữ liệu camera phức tạp bên dưới. Khu vực trọng tâm bao gồm Cửa sổ Camera phản hồi tín hiệu dạng Overlay và Danh mục giỏ hàng. 
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{{EGGs.png}}
+        \caption{Màn hình nhận diện khay trứng (1)}
+        \label{fig:streamlit_demo1}
+    \end{minipage}\hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{{EGGs2.png}}
+        \caption{Màn hình nhận diện khay trứng (2)}
+        \label{fig:streamlit_demo2}
+    \end{minipage}
+\end{figure}
+
+Giao diện cung cấp cho khách hàng cái nhìn trực quan xem máy đang cảnh báo hay xác nhận sản phẩm lập tức, cũng như hiển thị chi phí vào giỏ hàng một cách tương đối minh bạch. 
+
+\section{Kết Luận và Định Hướng Xa}
+
+\subsection{Kết Luận}
+Nhìn chung, hệ thống AI Self-Checkout cung cấp một nguyên mẫu tham khảo tiềm năng về tính khả thi của YOLOv8 \cite{yolo_paper} trong bối cảnh thanh toán không có người thu ngân. Mức tiến triển trong việc tổ chức quy trình dữ liệu và đề xuất bộ quy tắc rào cản chồng lấp (overlap logic) là những bước đi đáng khích lệ để nhóm hướng tới mục tiêu triển khai mô hình tính toán qua hình ảnh.
+
+\subsection{Hạn Chế \& Chặng Đường Xa}
+Dù ghi nhận kết quả khả dĩ, thiết kế luồng quy trình vẫn còn đang vận hành ở quy mô thực nghiệm và tồn đọng vướng mắc cần giải quyết:
+\begin{itemize}
+    \item \textbf{Góc camera và Ánh sáng:} Camera phản chiếu ở góc nghiêng rất nhạy cảm với bóng người qua lại. Hướng giải pháp tương lai khá rõ ràng là nâng cấp thiết bị bố trí soi dọc vuông góc (Top-Down view).
+    \item \textbf{Cơ chế bảo mật, chống gian lận:} AI mới chỉ đánh giá khối bề mặt quang học, hoàn toàn có khe hở cho hành vi gian lận dán hình. Ứng dụng về sau bắt buộc tích hợp \textit{Sensors} bàn cân trọng lượng (Weight scale) để đối chiếu thông tin kép giữa hệ thống thị giác và cảm biến vật lý.
+\end{itemize}
+
+\vspace{0.8cm}
+
+% Thêm tài liệu tham khảo 
+\begin{thebibliography}{9}
+    \bibitem{yolo_paper}
+    Redmon, J., Divvala, S., Girshick, R., \& Farhadi, A. (2016). \textit{You only look once: Unified, real-time object detection.} In Proceedings of the IEEE conference on computer vision and pattern recognition (pp. 779-788).
+    
+    \bibitem{yolov8_repo}
+    Ultralytics. (2023). \textit{YOLOv8: State-of-the-art YOLO models.} GitHub Repository. \url{https://github.com/ultralytics/ultralytics}
+    
+    \bibitem{streamlit_docs}
+    Streamlit Inc. (2024). \textit{Streamlit Documentation - The fastest way to build data apps.} Web Resource. \url{https://docs.streamlit.io}
+\end{thebibliography}
+
+\end{document}

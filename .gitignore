@@ -1,0 +1,12 @@
+# dataset is too large (929MB), excluding it to avoid GitHub limits
+dataset/
+runs/
+__pycache__/
+*.pyc
+.env
+.venv
+venv/
+env/
+
+# you can share the small model weights below, but you can ignore them too if you prefer
+# *.pt
